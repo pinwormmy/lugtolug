@@ -26,8 +26,10 @@ export async function getVisitorCounts(db: D1): Promise<VisitorCounts> {
     const visitDate = getKstDate();
     return await withEdgeCachedJson(internalCacheKey("visitor-counts", { date: visitDate }), VISITOR_COUNTS_CACHE_SECONDS, async () => {
       const [dailyRow, totalRow] = await Promise.all([
+        // A trigger on site_daily_visits keeps one counter row per day
+        // (migration 0014); COUNT(*) over the day's visits would scan every one.
         db
-          .prepare("SELECT COUNT(*) AS count FROM site_daily_visits WHERE visit_date = ?")
+          .prepare("SELECT visitors AS count FROM site_daily_visit_counts WHERE visit_date = ?")
           .bind(visitDate)
           .first<{ count: number }>(),
         // site_visitors is a rowid table that never sees deletes, so its highest
