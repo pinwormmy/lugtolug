@@ -10,7 +10,7 @@ import {
 } from "@/lib/submissionFields";
 
 export default function SubmissionForm() {
-  const { state, message, submit } = useSubmissionForm("Submission failed.");
+  const { state, message, errors, submit } = useSubmissionForm("Submission failed.");
 
   const onSubmit: ComponentProps<"form">["onSubmit"] = async (event) => {
     event.preventDefault();
@@ -43,6 +43,7 @@ export default function SubmissionForm() {
             required={REQUIRED_SUBMISSION_FIELDS.has(field.name)}
             type={field.type ?? "text"}
           />
+          {errors[field.name] && <p className="error">{errors[field.name]}</p>}
         </div>
       ))}
       {OPTIONAL_PUBLIC_TEXT_INPUTS.map((field) => (
@@ -56,22 +57,25 @@ export default function SubmissionForm() {
             name={field.name}
             type={field.type}
           />
+          {errors[field.name] && <p className="error">{errors[field.name]}</p>}
         </div>
       ))}
       {REQUIRED_NUMBER_INPUTS.map((field) => (
         <div className="form-field" key={field.name}>
           <label htmlFor={field.name}>{field.label}</label>
           <input
+            aria-invalid={errors[field.name] ? true : undefined}
+            autoComplete="off"
             className="input"
             id={field.name}
             inputMode="decimal"
-            max={field.max}
-            min={field.min}
             name={field.name}
+            pattern="[0-9]+([.,][0-9]+)?"
             required={REQUIRED_SUBMISSION_FIELDS.has(field.name)}
-            step="0.1"
-            type="number"
+            title={`Enter a number in mm between ${field.min} and ${field.max} (e.g. 46.5 or 12.65)`}
+            type="text"
           />
+          {errors[field.name] && <p className="error">{errors[field.name]}</p>}
         </div>
       ))}
       {OPTIONAL_TEXT_INPUTS.map((field) => (
@@ -85,6 +89,7 @@ export default function SubmissionForm() {
             name={field.name}
             type={field.type}
           />
+          {errors[field.name] && <p className="error">{errors[field.name]}</p>}
         </div>
       ))}
       <div className="form-field full">
@@ -95,6 +100,9 @@ export default function SubmissionForm() {
           maxLength={OPTIONAL_SUBMISSION_FIELDS.privateComment.maxLength}
           name={OPTIONAL_SUBMISSION_FIELDS.privateComment.name}
         />
+        {errors[OPTIONAL_SUBMISSION_FIELDS.privateComment.name] && (
+          <p className="error">{errors[OPTIONAL_SUBMISSION_FIELDS.privateComment.name]}</p>
+        )}
       </div>
       <div className="form-field full">
         <label htmlFor={OPTIONAL_SUBMISSION_FIELDS.contactEmail.name}>{OPTIONAL_SUBMISSION_FIELDS.contactEmail.label}</label>
@@ -105,6 +113,9 @@ export default function SubmissionForm() {
           name={OPTIONAL_SUBMISSION_FIELDS.contactEmail.name}
           type={OPTIONAL_SUBMISSION_FIELDS.contactEmail.type}
         />
+        {errors[OPTIONAL_SUBMISSION_FIELDS.contactEmail.name] && (
+          <p className="error">{errors[OPTIONAL_SUBMISSION_FIELDS.contactEmail.name]}</p>
+        )}
       </div>
       <div className="form-field full">
         <button className="button accent" type="submit" disabled={state === "submitting"}>

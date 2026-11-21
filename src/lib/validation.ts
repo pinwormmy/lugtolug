@@ -15,6 +15,13 @@ export interface ValidationResult {
   payload?: SubmissionPayload;
 }
 
+const DECIMAL_NUMBER_PATTERN = /^\d+(?:[.,]\d+)?$/u;
+
+function parseDecimalNumber(raw: string): number {
+  if (!DECIMAL_NUMBER_PATTERN.test(raw)) return Number.NaN;
+  return Number(raw.replace(",", "."));
+}
+
 export function parseSubmission(input: FormData | Record<string, unknown>): ValidationResult {
   const get = (key: string) => {
     if (input instanceof FormData) return input.get(key);
@@ -44,7 +51,7 @@ export function parseSubmission(input: FormData | Record<string, unknown>): Vali
       continue;
     }
 
-    const value = Number(raw);
+    const value = parseDecimalNumber(raw);
     if (!Number.isFinite(value) || value <= 0) {
       errors[key] = "Enter a positive number";
     } else if (value < limits.min || value > limits.max) {

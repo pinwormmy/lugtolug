@@ -155,6 +155,58 @@ describe("submission validation", () => {
     expect(result.errors.lugToLugMm).toContain("between");
   });
 
+  it("accepts two-decimal measurements", () => {
+    const result = parseSubmission({
+      brand: "Certina",
+      model: "DS-2",
+      reference: "C024.407.18.041.00",
+      lugToLugMm: "45.70",
+      caseMm: "39",
+      thicknessMm: "12.65",
+      lugWidthMm: "19"
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.payload).toMatchObject({
+      lugToLugMm: 45.7,
+      caseMm: 39,
+      thicknessMm: 12.65,
+      lugWidthMm: 19
+    });
+  });
+
+  it("accepts mobile comma-decimal measurements", () => {
+    const result = parseSubmission({
+      brand: "Casio",
+      model: "Duro",
+      reference: "MDV106-1AV",
+      lugToLugMm: "48,5",
+      caseMm: "44,2",
+      thicknessMm: "12,65",
+      lugWidthMm: "22"
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.payload).toMatchObject({
+      lugToLugMm: 48.5,
+      caseMm: 44.2,
+      thicknessMm: 12.65,
+      lugWidthMm: 22
+    });
+  });
+
+  it("rejects malformed numeric measurement strings", () => {
+    for (const badValue of ["48.5.1", "48,5,0", "1e2", "48mm"]) {
+      const result = parseSubmission({
+        model: "Explorer",
+        lugToLugMm: badValue
+      });
+
+      expect(result.ok, badValue).toBe(false);
+      expect(result.errors.lugToLugMm).toBe("Enter a positive number");
+    }
+  });
+
   it("rejects overly long normalization metadata", () => {
     const result = parseSubmission({
       model: "Explorer",

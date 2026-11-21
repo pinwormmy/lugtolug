@@ -14,10 +14,12 @@ export function getSubmissionErrorMessage(data: SubmissionResponse, fallback: st
 export function useSubmissionForm(errorFallback: string) {
   const [state, setState] = useState<SubmissionState>("idle");
   const [message, setMessage] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   async function submit(formData: FormData): Promise<boolean> {
     setState("submitting");
     setMessage("");
+    setErrors({});
 
     try {
       const response = await fetch("/api/submissions", {
@@ -27,14 +29,17 @@ export function useSubmissionForm(errorFallback: string) {
       const data = (await response.json()) as SubmissionResponse;
       if (!response.ok) {
         setState("error");
+        setErrors(data.errors ?? {});
         setMessage(getSubmissionErrorMessage(data, errorFallback));
         return false;
       }
 
       setState("success");
+      setErrors({});
       return true;
     } catch {
       setState("error");
+      setErrors({});
       setMessage(errorFallback);
       return false;
     }
@@ -42,8 +47,9 @@ export function useSubmissionForm(errorFallback: string) {
 
   function showSuccess(message: string) {
     setState("success");
+    setErrors({});
     setMessage(message);
   }
 
-  return { state, message, submit, showSuccess };
+  return { state, message, errors, submit, showSuccess };
 }

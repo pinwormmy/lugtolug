@@ -23,7 +23,7 @@ function correctionDimensionLabel(label: string): string {
 
 export default function CorrectionReportForm({ watch }: Props) {
   const [isOpen, setIsOpen] = useState(false);
-  const { state, message, submit, showSuccess } = useSubmissionForm("Report failed.");
+  const { state, message, errors, submit, showSuccess } = useSubmissionForm("Report failed.");
 
   const onSubmit: ComponentProps<"form">["onSubmit"] = async (event) => {
     event.preventDefault();
@@ -88,28 +88,32 @@ export default function CorrectionReportForm({ watch }: Props) {
         <div className="form-field" key={field.name}>
           <label htmlFor={field.name}>{correctionDimensionLabel(field.label)}</label>
           <input
+            aria-invalid={errors[field.name] ? true : undefined}
+            autoComplete="off"
             className="input"
             defaultValue={numberValue(watch[field.name])}
             id={field.name}
             inputMode="decimal"
-            max={field.max}
-            min={field.min}
             name={field.name}
+            pattern="[0-9]+([.,][0-9]+)?"
             required={REQUIRED_SUBMISSION_FIELDS.has(field.name)}
-            step="0.1"
-            type="number"
+            title={`Enter a number in mm between ${field.min} and ${field.max} (e.g. 46.5 or 12.65)`}
+            type="text"
           />
+          {errors[field.name] && <p className="error">{errors[field.name]}</p>}
         </div>
       ))}
 
       <div className="form-field full">
         <label htmlFor="issueDetails">Details, optional</label>
         <textarea className="textarea" id="issueDetails" maxLength={900} name="issueDetails" placeholder="Add a source, measurement note, or what should be corrected." />
+        {errors.privateComment && <p className="error">{errors.privateComment}</p>}
       </div>
 
       <div className="form-field full">
         <label htmlFor="contactEmail">Email for follow-up, optional</label>
         <input className="input" id="contactEmail" maxLength={320} name="contactEmail" type="email" />
+        {errors.contactEmail && <p className="error">{errors.contactEmail}</p>}
       </div>
 
       <div className="form-field full">

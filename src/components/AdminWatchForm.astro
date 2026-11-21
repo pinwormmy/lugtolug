@@ -71,14 +71,14 @@ const hiddenEntries = Object.entries(hiddenFields).filter((entry): entry is [str
     <div class="form-field">
       <label for={field.name}>{field.label}</label>
       <input
+        autocomplete="off"
         class="input"
         id={field.name}
         inputmode="decimal"
-        max={field.max}
-        min={field.min}
         name={field.name}
-        step="0.1"
-        type="number"
+        pattern="[0-9]+([.,][0-9]+)?"
+        title={`Enter a number in mm between ${field.min} and ${field.max} (e.g. 46.5 or 12.65)`}
+        type="text"
         value={getSubmissionFieldValue(payload, field.name)}
         required={REQUIRED_SUBMISSION_FIELDS.has(field.name)}
       />
