@@ -10,7 +10,7 @@ import { mmToInches } from "@/lib/fit";
 import { resolveWatchOgImage } from "@/lib/ogImage";
 import { formatMm, getWatchDisplayModel, getWatchDisplayName, isHttpUrl, WATCH_METRICS } from "@/lib/watch";
 import { resolveLegacyWatchHref } from "@/lib/legacyRoutes";
-import { resolveOrigin, toJsonLd } from "@/lib/seo";
+import { buildWatchPageSchema, resolveOrigin, toJsonLd } from "@/lib/seo";
 import { buildFaqSchema, describeWearability } from "@/lib/watchWearability";
 
 const { brand, model, reference } = Astro.params;
@@ -52,21 +52,15 @@ const metricSentence = providedMetrics
 const description = `${[watchName, referenceForTitle].filter(Boolean).join(" ")} dimensions: ${metricSentence}. ${wearability.copy.headline}. Check wrist fit and cited sources.`;
 const siteOrigin = resolveOrigin(Astro.site);
 const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).toString();
-const structuredData = {
-  "@context": "https://schema.org",
-  "@type": "Product",
-  name: watchName,
+const structuredData = buildWatchPageSchema({
+  title,
+  watchName,
   description,
   url: canonicalUrl,
-  ...(watch.brand ? { brand: { "@type": "Brand", name: watch.brand } } : {}),
-  ...(watch.reference ? { model: watch.reference } : {}),
-  additionalProperty: WATCH_METRICS.flatMap((metric) => {
-    const value = watch[metric.key];
-    return value == null
-      ? []
-      : [{ "@type": "PropertyValue", name: metric.detailLabel, value, unitText: "mm" }];
-  })
-};
+  origin: siteOrigin,
+  brand: watch.brand,
+  reference: watch.reference
+});
 const faqData = buildFaqSchema(wearability.copy.faq);
 const breadcrumbData = {
   "@context": "https://schema.org",

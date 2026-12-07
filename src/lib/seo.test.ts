@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   absoluteUrl,
   buildOrganizationSchema,
+  buildWatchPageSchema,
   buildWebSiteSchema,
   getCanonicalHostRedirect,
   getTrailingSlashRedirect,
@@ -76,6 +77,70 @@ describe("buildOrganizationSchema", () => {
   it("points the logo at the favicon", () => {
     const schema = buildOrganizationSchema(origin);
     expect(schema.logo).toBe("https://lugtolugfinder.com/favicon.svg");
+  });
+});
+
+describe("buildWatchPageSchema", () => {
+  it("builds ItemPage schema with normalized origin, brand mention, and Thing mainEntity", () => {
+    const schema = buildWatchPageSchema({
+      title: "Nomos Club Campus 38 lug-to-lug, dimensions & wrist fit",
+      watchName: "Nomos Club Campus 38",
+      description: "Nomos Club Campus 38 dimensions: 48.9 mm lug-to-lug, 38.5 mm case.",
+      url: "https://lugtolugfinder.com/watches/nomos/club-campus-38/735",
+      origin: "https://lugtolugfinder.com/",
+      brand: "Nomos",
+      reference: "735"
+    });
+
+    expect(schema).toEqual({
+      "@context": "https://schema.org",
+      "@type": "ItemPage",
+      name: "Nomos Club Campus 38 lug-to-lug, dimensions & wrist fit",
+      description: "Nomos Club Campus 38 dimensions: 48.9 mm lug-to-lug, 38.5 mm case.",
+      url: "https://lugtolugfinder.com/watches/nomos/club-campus-38/735",
+      isPartOf: {
+        "@type": "WebSite",
+        name: "Lug to Lug Finder",
+        url: "https://lugtolugfinder.com/"
+      },
+      mentions: {
+        "@type": "Brand",
+        name: "Nomos"
+      },
+      mainEntity: {
+        "@type": "Thing",
+        name: "Nomos Club Campus 38",
+        description: "Nomos Club Campus 38 dimensions: 48.9 mm lug-to-lug, 38.5 mm case.",
+        url: "https://lugtolugfinder.com/watches/nomos/club-campus-38/735",
+        identifier: "735"
+      }
+    });
+
+    const json = JSON.stringify(schema);
+    expect(json).not.toContain('"Product"');
+    expect(json).not.toContain('"ProductModel"');
+    expect(schema).not.toHaveProperty("additionalProperty");
+    expect(schema).not.toHaveProperty("model");
+    expect(schema).not.toHaveProperty("offers");
+    expect(schema).not.toHaveProperty("review");
+    expect(schema).not.toHaveProperty("aggregateRating");
+    expect(schema.mainEntity).not.toHaveProperty("additionalProperty");
+    expect(schema.mainEntity).not.toHaveProperty("model");
+  });
+
+  it("omits brand mention and identifier when brand or reference is empty or null", () => {
+    const schema = buildWatchPageSchema({
+      title: "Example Watch lug-to-lug, dimensions & wrist fit",
+      watchName: "Example Watch",
+      description: "Example Watch dimensions.",
+      url: "https://lugtolugfinder.com/watches/example/watch/ref",
+      origin,
+      brand: "   ",
+      reference: null
+    });
+
+    expect(schema).not.toHaveProperty("mentions");
+    expect(schema.mainEntity).not.toHaveProperty("identifier");
   });
 });
 

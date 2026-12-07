@@ -95,3 +95,44 @@ export function buildOrganizationSchema(origin: string): Record<string, unknown>
     logo: absoluteUrl(origin, "/favicon.svg")
   };
 }
+
+export interface WatchPageSchemaInput {
+  title: string;
+  watchName: string;
+  description: string;
+  url: string;
+  origin: string;
+  brand?: string | null;
+  reference?: string | null;
+}
+
+/**
+ * Watch detail pages are reference specification sheets without prices or user
+ * ratings, so they emit an ItemPage schema instead of Product (which Google
+ * Search Console rejects without offers, review, or aggregateRating).
+ */
+export function buildWatchPageSchema(input: WatchPageSchemaInput): Record<string, unknown> {
+  const origin = resolveOrigin(input.origin);
+  const brand = input.brand?.trim();
+  const reference = input.reference?.trim();
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemPage",
+    name: input.title,
+    description: input.description,
+    url: input.url,
+    isPartOf: {
+      "@type": "WebSite",
+      name: SITE_NAME,
+      url: `${origin}/`
+    },
+    ...(brand ? { mentions: { "@type": "Brand", name: brand } } : {}),
+    mainEntity: {
+      "@type": "Thing",
+      name: input.watchName,
+      description: input.description,
+      url: input.url,
+      ...(reference ? { identifier: reference } : {})
+    }
+  };
+}
