@@ -1,10 +1,11 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import GuideListSearch from "@/components/GuideListSearch";
-import { getDb, listCatalogWatches } from "@/lib/db";
+import { listCatalogWatches } from "@/lib/db";
 import { resolveOrigin, toJsonLd } from "@/lib/seo";
 import { buildFaqSchema } from "@/lib/watchWearability";
 import {
+  LUG_TO_LUG_COLLECTIONS,
   LUG_TO_LUG_LIMITS,
   LUG_TO_LUG_RANGES,
   WRIST_SIZES,
@@ -20,13 +21,20 @@ import { uniqueByModel } from "@/lib/guideList";
 import { compareBrandPriority, pickWithBrandCap } from "@/lib/brandPriority";
 import { buildItemListSchema, describeLugToLugLimit } from "@/lib/wristGuideCopy";
 
+// Built from the seed at deploy time and served as a static file (no Worker CPU).
+export const prerender = true;
+
+export function getStaticPaths() {
+  return LUG_TO_LUG_COLLECTIONS.map((limit) => ({ params: { limit: limit.slug } }));
+}
+
 const limit = getLugToLugLimit(Astro.params.limit!);
 
 if (!limit) {
   return Astro.rewrite("/404");
 }
 
-const watches = await listCatalogWatches(getDb(Astro.locals));
+const watches = await listCatalogWatches(undefined);
 const under = watches.filter((watch) => matchesLugToLug(watch, limit));
 const topBrands = countByBrand(under, 12);
 const brandCount = new Set(under.map((watch) => watch.brandSlug)).size;

@@ -1,0 +1,11 @@
+---
+import WatchDetailPage from "@/components/WatchDetailPage.astro";
+
+// Renders a D1-only watch for 404.astro (see there). Reached directly, it is a 404.
+export const prerender = false;
+
+const fallback = Astro.locals.catalogFallback;
+if (fallback?.kind !== "watch") return Astro.rewrite("/404");
+---
+
+<WatchDetailPage watch={fallback.watch} similarWatches={fallback.similarWatches} />

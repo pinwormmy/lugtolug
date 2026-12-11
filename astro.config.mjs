@@ -2,6 +2,7 @@ import { defineConfig, passthroughImageService } from "astro/config";
 import react from "@astrojs/react";
 import cloudflare from "@astrojs/cloudflare";
 import { ogImages } from "./src/integrations/ogImages.ts";
+import { staticCspStyleAttr } from "./src/integrations/staticCspStyleAttr.ts";
 
 const site = process.env.PUBLIC_SITE_URL ?? "https://lugtolugfinder.com";
 
@@ -19,8 +20,13 @@ export default defineConfig({
   image: {
     service: passthroughImageService()
   },
-  integrations: [react(), ogImages()],
+  integrations: [react(), ogImages(), staticCspStyleAttr()],
   site,
+  build: {
+    // Write prerendered pages as /path.html (not /path/index.html) so Cloudflare
+    // Pages serves them at the slash-free URLs the site links to and canonicalizes.
+    format: "file"
+  },
   experimental: {
     // Astro hashes its own inline hydration scripts and scoped styles at build
     // time and emits a Content-Security-Policy header for every rendered page.

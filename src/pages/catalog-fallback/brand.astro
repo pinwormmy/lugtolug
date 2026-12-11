@@ -1,0 +1,11 @@
+---
+import BrandPage from "@/components/BrandPage.astro";
+
+// Renders a brand known only from D1 for 404.astro (see there). Reached directly, it is a 404.
+export const prerender = false;
+
+const fallback = Astro.locals.catalogFallback;
+if (fallback?.kind !== "brand") return Astro.rewrite("/404");
+---
+
+<BrandPage brandSlug={fallback.brandSlug} brandWatches={fallback.brandWatches} />

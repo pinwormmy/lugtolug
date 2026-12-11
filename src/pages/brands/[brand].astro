@@ -1,67 +1,24 @@
 ---
-import BaseLayout from "@/layouts/BaseLayout.astro";
-import WatchRow from "@/components/WatchRow.astro";
-import { getDb, listBrandWatches } from "@/lib/db";
-import { resolveBrandOgImage } from "@/lib/ogImage";
-import { groupWatchesForDisplay } from "@/lib/watchGroups";
-import { describeBrand, summarizeBrand } from "@/lib/brandCopy";
-import { resolveLegacyBrandHref } from "@/lib/legacyRoutes";
-import { resolveOrigin, toJsonLd } from "@/lib/seo";
+import type { GetStaticPaths } from "astro";
+import BrandPage from "@/components/BrandPage.astro";
+import { seedWatches } from "@/lib/seed";
+import type { WatchWithSources } from "@/types";
 
-const brandSlug = Astro.params.brand!;
-const brandWatches = await listBrandWatches(getDb(Astro.locals), brandSlug);
-const watches = groupWatchesForDisplay(brandWatches);
+// Rendered at build time from the seed and served as static files (no Worker
+// CPU). Old slugs and brands that exist only in D1 reach src/pages/404.astro.
+export const prerender = true;
 
-if (watches.length === 0) {
-  const legacyHref = resolveLegacyBrandHref(brandSlug);
-  if (legacyHref) return Astro.redirect(legacyHref, 301);
-  return Astro.rewrite("/404");
-}
-
-const brandName = watches[0]?.brand ?? brandSlug;
-const brandSummary = summarizeBrand(brandWatches);
-const introParagraphs = brandSummary ? describeBrand(brandSummary) : [];
-const description =
-  introParagraphs[0] ??
-  `${brandName} lug-to-lug, case diameter, thickness, and lug width measurements for ${watches.length} watch record${watches.length === 1 ? "" : "s"}.`;
-const origin = resolveOrigin(Astro.site);
-const canonicalUrl = new URL(Astro.url.pathname, origin).toString();
-const title = `${brandName} watches: lug-to-lug, case size & thickness | Lug to Lug Finder`;
-const breadcrumbData = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Watches", item: new URL("/watches", origin).toString() },
-    { "@type": "ListItem", position: 2, name: brandName, item: canonicalUrl }
-  ]
-};
-const structuredData = {
-  "@context": "https://schema.org",
-  "@type": "CollectionPage",
-  name: `${brandName} watch records`,
-  description,
-  url: canonicalUrl,
-  mainEntity: {
-    "@type": "ItemList",
-    numberOfItems: watches.length
+export const getStaticPaths = (() => {
+  const byBrand = new Map<string, WatchWithSources[]>();
+  for (const watch of seedWatches) {
+    const list = byBrand.get(watch.brandSlug);
+    if (list) list.push(watch);
+    else byBrand.set(watch.brandSlug, [watch]);
   }
-};
+  return [...byBrand].map(([brand, brandWatches]) => ({ params: { brand }, props: { brandWatches } }));
+}) satisfies GetStaticPaths;
+
+const { brandWatches } = Astro.props;
 ---
 
-<BaseLayout title={title} description={description} image={resolveBrandOgImage(brandSlug)}>
-  <script is:inline type="application/ld+json" set:html={toJsonLd(structuredData)} />
-  <script is:inline type="application/ld+json" set:html={toJsonLd(breadcrumbData)} />
-  <section class="section" style="margin-top: 0;">
-    <h1 class="page-title">{brandName}</h1>
-    {introParagraphs.length > 0 ? (
-      <div class="brand-intro">
-        {introParagraphs.map((paragraph) => <p class="lede">{paragraph}</p>)}
-      </div>
-    ) : (
-      <p class="lede">Approved records for {brandName} watches.</p>
-    )}
-    <div class="watch-list" style="margin-top: 26px;">
-      {watches.map((watch) => <WatchRow watch={watch} />)}
-    </div>
-  </section>
-</BaseLayout>
+<BrandPage brandSlug={Astro.params.brand!} brandWatches={brandWatches} />

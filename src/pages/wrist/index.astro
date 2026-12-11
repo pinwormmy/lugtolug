@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { getDb, listCatalogWatches } from "@/lib/db";
+import { listCatalogWatches } from "@/lib/db";
 import { resolveOrigin, toJsonLd } from "@/lib/seo";
 import {
   LUG_TO_LUG_LIMITS,
@@ -14,7 +14,10 @@ import {
   matchesLugToLug
 } from "@/lib/wristGuide";
 
-const watches = await listCatalogWatches(getDb(Astro.locals));
+// Built from the seed at deploy time and served as a static file (no Worker CPU).
+export const prerender = true;
+
+const watches = await listCatalogWatches(undefined);
 const sizes = WRIST_SIZES.map((size) => ({
   size,
   bands: getWristFitBands(size),

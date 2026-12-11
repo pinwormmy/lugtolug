@@ -1,6 +1,4 @@
 import { defineMiddleware } from "astro:middleware";
-import { getDb } from "@/lib/db";
-import { recordVisit } from "@/lib/db/visitors";
 import { applySecurityHeaders, exceedsBodyLimit } from "@/lib/securityHeaders";
 import { getCanonicalHostRedirect, getTrailingSlashRedirect } from "@/lib/seo";
 
@@ -9,6 +7,10 @@ import { getCanonicalHostRedirect, getTrailingSlashRedirect } from "@/lib/seo";
 const HEADER_OPTIONS = { csp: import.meta.env.PROD };
 
 export const onRequest = defineMiddleware(async (context, next) => {
+  // Prerendered pages run through here at build time only; their headers come
+  // from public/_headers when Cloudflare Pages serves the static file.
+  if (context.isPrerendered) return next();
+
   const harden = (response: Response) => applySecurityHeaders(response, context.url, HEADER_OPTIONS);
 
   const canonicalRedirect = getCanonicalHostRedirect(context.url) ?? getTrailingSlashRedirect(context.url);
@@ -19,15 +21,5 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return harden(new Response("Request body too large.", { status: 413 }));
   }
 
-  // Record before rendering so the visitor counts on the page include this visit.
-  if (isPageView(context.request, context.url)) {
-    await recordVisit(getDb(context.locals), context.cookies, context.request);
-  }
   return harden(await next());
 });
-
-function isPageView(request: Request, url: URL): boolean {
-  if (request.method !== "GET") return false;
-  if (url.pathname.startsWith("/api/")) return false;
-  return request.headers.get("accept")?.includes("text/html") ?? false;
-}

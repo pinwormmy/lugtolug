@@ -11,5 +11,9 @@ declare namespace App {
     runtime?: {
       env: RuntimeEnv;
     };
+    /** Set by 404.astro before it rewrites to a catalog fallback page. */
+    catalogFallback?:
+      | { kind: "watch"; watch: import("@/types").WatchWithSources; similarWatches: import("@/lib/watchGroups").WatchDisplayGroup[] }
+      | { kind: "brand"; brandSlug: string; brandWatches: import("@/types").WatchWithSources[] };
   }
 }

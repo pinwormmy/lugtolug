@@ -1,0 +1,67 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import WatchRow from "@/components/WatchRow.astro";
+import { resolveBrandOgImage } from "@/lib/ogImage";
+import { groupWatchesForDisplay } from "@/lib/watchGroups";
+import { describeBrand, summarizeBrand } from "@/lib/brandCopy";
+import { resolveOrigin, toJsonLd } from "@/lib/seo";
+import type { WatchWithSources } from "@/types";
+
+interface Props {
+  brandSlug: string;
+  /** Non-empty: callers send old slugs and unknown brands elsewhere. */
+  brandWatches: WatchWithSources[];
+}
+
+// Brand page body shared by the prerendered seed pages and the on-demand
+// fallback in 404.astro (brands that so far exist only in D1).
+const { brandSlug, brandWatches } = Astro.props;
+const watches = groupWatchesForDisplay(brandWatches);
+
+const brandName = watches[0]?.brand ?? brandSlug;
+const brandSummary = summarizeBrand(brandWatches);
+const introParagraphs = brandSummary ? describeBrand(brandSummary) : [];
+const description =
+  introParagraphs[0] ??
+  `${brandName} lug-to-lug, case diameter, thickness, and lug width measurements for ${watches.length} watch record${watches.length === 1 ? "" : "s"}.`;
+const origin = resolveOrigin(Astro.site);
+const canonicalUrl = new URL(Astro.url.pathname, origin).toString();
+const title = `${brandName} watches: lug-to-lug, case size & thickness | Lug to Lug Finder`;
+const breadcrumbData = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Watches", item: new URL("/watches", origin).toString() },
+    { "@type": "ListItem", position: 2, name: brandName, item: canonicalUrl }
+  ]
+};
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: `${brandName} watch records`,
+  description,
+  url: canonicalUrl,
+  mainEntity: {
+    "@type": "ItemList",
+    numberOfItems: watches.length
+  }
+};
+---
+
+<BaseLayout title={title} description={description} image={resolveBrandOgImage(brandSlug)}>
+  <script is:inline type="application/ld+json" set:html={toJsonLd(structuredData)} />
+  <script is:inline type="application/ld+json" set:html={toJsonLd(breadcrumbData)} />
+  <section class="section" style="margin-top: 0;">
+    <h1 class="page-title">{brandName}</h1>
+    {introParagraphs.length > 0 ? (
+      <div class="brand-intro">
+        {introParagraphs.map((paragraph) => <p class="lede">{paragraph}</p>)}
+      </div>
+    ) : (
+      <p class="lede">Approved records for {brandName} watches.</p>
+    )}
+    <div class="watch-list" style="margin-top: 26px;">
+      {watches.map((watch) => <WatchRow watch={watch} />)}
+    </div>
+  </section>
+</BaseLayout>

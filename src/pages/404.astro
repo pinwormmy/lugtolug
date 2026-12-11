@@ -1,7 +1,45 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getDb, getWatchBySlugs, listBrandWatches, listSimilarWatches } from "@/lib/db";
+import { resolveLegacyBrandHref, resolveLegacyWatchHref } from "@/lib/legacyRoutes";
 
-Astro.response.status = 404;
+// Watch and brand pages are prerendered from the seed, so a request reaches the
+// Worker here only for a path with no static file. Before answering 404, serve
+// what the seed does not hold yet: records approved in D1 since the last deploy,
+// and old slugs that 301 to their current page. A found record is rendered by
+// rewriting to an on-demand route, because Astro always answers 404 for this page.
+export const prerender = false;
+
+function pathSegments(pathname: string): string[] | null {
+  try {
+    return pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+}
+
+const db = getDb(Astro.locals);
+const segments = pathSegments(Astro.url.pathname) ?? [];
+if (segments[0] === "watches" && segments.length === 4) {
+  const [, brand, model, reference] = segments;
+  const watch = await getWatchBySlugs(db, brand, model, reference);
+  if (watch) {
+    Astro.locals.catalogFallback = { kind: "watch", watch, similarWatches: await listSimilarWatches(db, watch, 6) };
+    return Astro.rewrite("/catalog-fallback/watch");
+  } else {
+    const legacyHref = resolveLegacyWatchHref(brand, model, reference);
+    if (legacyHref) return Astro.redirect(legacyHref, 301);
+  }
+} else if (segments[0] === "brands" && segments.length === 2) {
+  const brandSlug = segments[1];
+  const legacyHref = resolveLegacyBrandHref(brandSlug);
+  if (legacyHref) return Astro.redirect(legacyHref, 301);
+  const brandWatches = await listBrandWatches(db, brandSlug);
+  if (brandWatches.length > 0) {
+    Astro.locals.catalogFallback = { kind: "brand", brandSlug, brandWatches };
+    return Astro.rewrite("/catalog-fallback/brand");
+  }
+}
 ---
 
 <BaseLayout title="Page not found | Lug to Lug Finder" description="The page you are looking for could not be found." noindex>

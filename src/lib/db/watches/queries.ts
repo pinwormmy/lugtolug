@@ -164,18 +164,20 @@ export async function listRecentWatches(db: D1, limit = 5): Promise<WatchWithSou
 const RECENT_POOL_MULTIPLIER = 6;
 const RECENT_MAX_PER_BRAND = 3;
 
+// The home page and /watches stay server-rendered (they read search state from
+// the query string), so the seed side of their "recently added" lists is
+// summarized and sorted newest-first once per isolate instead of per request.
+let seedSummariesNewestFirst: Watch[] | null = null;
+
+function getSeedSummariesNewestFirst(): Watch[] {
+  seedSummariesNewestFirst ??= seedWatches.map(toWatchSummary).sort((a, b) => b.id - a.id);
+  return seedSummariesNewestFirst;
+}
+
 export async function listRecentSearchWatches(db: D1, limit = 48): Promise<Watch[]> {
   const poolLimit = limit * RECENT_POOL_MULTIPLIER;
   const fromSeed = () =>
-    pickWithBrandCap(
-      seedWatches
-        .slice()
-        .sort((a, b) => b.id - a.id)
-        .slice(0, poolLimit)
-        .map(toWatchSummary),
-      limit,
-      RECENT_MAX_PER_BRAND
-    );
+    pickWithBrandCap(getSeedSummariesNewestFirst().slice(0, poolLimit), limit, RECENT_MAX_PER_BRAND);
   if (!db) return fromSeed();
 
   return withSeedFallback(fromSeed, async () => {
@@ -185,7 +187,7 @@ export async function listRecentSearchWatches(db: D1, limit = 48): Promise<Watch
       .all<WatchRow>();
     const pool = mergeRecentSeedWatches(
       rows.results.map(mapWatch),
-      seedWatches.map(toWatchSummary),
+      getSeedSummariesNewestFirst(),
       await listSuppressedSeedMatches(db),
       poolLimit
     );

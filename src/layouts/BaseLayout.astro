@@ -1,8 +1,5 @@
 ---
 import "@/styles/global.css";
-import { getAdminSession } from "@/lib/auth";
-import { getDb } from "@/lib/db";
-import { getVisitorCounts } from "@/lib/db/visitors";
 import { DEFAULT_OG_IMAGE_PATH, OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from "@/lib/ogImage";
 import { DEFAULT_DESCRIPTION, GOOGLE_SITE_VERIFICATION, SITE_NAME, SITE_URL } from "@/lib/seo";
 
@@ -24,11 +21,9 @@ const {
 const siteOrigin = Astro.site ?? new URL(SITE_URL);
 const canonical = new URL(Astro.url.pathname, siteOrigin).toString();
 const ogImage = image ? new URL(image, siteOrigin).toString() : undefined;
-const db = getDb(Astro.locals);
-const [adminSession, visitorCounts] = await Promise.all([
-  getAdminSession(db, Astro.request),
-  getVisitorCounts(db)
-]);
+// No per-request lookups here: most pages are prerendered into static files, so
+// the visitor counts and the admin state are filled in by the script below from
+// /api/visit, which also records the visit.
 ---
 
 <!doctype html>
@@ -76,7 +71,7 @@ const [adminSession, visitorCounts] = await Promise.all([
         <nav class="nav" aria-label="Main navigation">
           <a href="/watches">Browse</a>
           <a href="/submit">Submit</a>
-          <a class="nav-admin" href={adminSession ? "/admin/submissions" : "/admin/login"}>Admin</a>
+          <a class="nav-admin" href="/admin/login" data-admin-nav>Admin</a>
         </nav>
       </header>
       <main class="main">
@@ -87,14 +82,45 @@ const [adminSession, visitorCounts] = await Promise.all([
         <dl class="visitor-counts" aria-label="Visitor counts">
           <div>
             <dt>Daily visitors</dt>
-            <dd>{visitorCounts.dailyVisitors.toLocaleString("en-US")}</dd>
+            <dd data-visitors-daily>–</dd>
           </div>
           <div>
             <dt>Total visitors</dt>
-            <dd>{visitorCounts.totalVisitors.toLocaleString("en-US")}</dd>
+            <dd data-visitors-total>–</dd>
           </div>
         </dl>
       </footer>
     </div>
+    <script>
+      interface VisitResponse {
+        dailyVisitors: number;
+        totalVisitors: number;
+        admin: boolean;
+      }
+
+      async function loadVisit() {
+        try {
+          const response = await fetch("/api/visit", { method: "POST", credentials: "same-origin" });
+          if (!response.ok) return;
+          const visit = (await response.json()) as VisitResponse;
+          const setText = (selector: string, value: number) => {
+            const element = document.querySelector(selector);
+            if (element) element.textContent = value.toLocaleString("en-US");
+          };
+          setText("[data-visitors-daily]", visit.dailyVisitors);
+          setText("[data-visitors-total]", visit.totalVisitors);
+          if (visit.admin) {
+            document.querySelector("[data-admin-nav]")?.setAttribute("href", "/admin/submissions");
+            document.querySelectorAll<HTMLElement>("[data-admin-only]").forEach((element) => {
+              element.hidden = false;
+            });
+          }
+        } catch {
+          // Counts stay as placeholders; nothing else on the page depends on them.
+        }
+      }
+
+      void loadVisit();
+    </script>
   </body>
 </html>

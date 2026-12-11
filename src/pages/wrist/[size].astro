@@ -1,7 +1,14 @@
 ---
 import WristGuidePage from "@/components/WristGuidePage.astro";
-import { getDb, listCatalogWatches } from "@/lib/db";
-import { buildWristGuide, getWristSize } from "@/lib/wristGuide";
+import { listCatalogWatches } from "@/lib/db";
+import { WRIST_SIZES, buildWristGuide, getWristSize } from "@/lib/wristGuide";
+
+// Built from the seed at deploy time and served as a static file (no Worker CPU).
+export const prerender = true;
+
+export function getStaticPaths() {
+  return WRIST_SIZES.map((size) => ({ params: { size: size.slug } }));
+}
 
 const size = getWristSize(Astro.params.size!);
 
@@ -9,7 +16,7 @@ if (!size) {
   return Astro.rewrite("/404");
 }
 
-const guide = buildWristGuide(await listCatalogWatches(getDb(Astro.locals)), size);
+const guide = buildWristGuide(await listCatalogWatches(undefined), size);
 ---
 
 <WristGuidePage guide={guide} />

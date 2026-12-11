@@ -1,155 +1,32 @@
 ---
-import BaseLayout from "@/layouts/BaseLayout.astro";
-import CorrectionReportForm from "@/components/CorrectionReportForm";
-import FitCalculator from "@/components/FitCalculator";
-import WatchRow from "@/components/WatchRow.astro";
-import { getAdminSession } from "@/lib/auth";
-import { getManagePublishedWatchHref } from "@/lib/adminRoutes";
-import { getDb, getWatchBySlugs, listSimilarWatches } from "@/lib/db";
-import { mmToInches } from "@/lib/fit";
-import { resolveWatchOgImage } from "@/lib/ogImage";
-import { formatMm, getWatchDisplayModel, getWatchDisplayName, isHttpUrl, WATCH_METRICS } from "@/lib/watch";
-import { resolveLegacyWatchHref } from "@/lib/legacyRoutes";
-import { buildWatchPageSchema, resolveOrigin, toJsonLd } from "@/lib/seo";
-import { buildFaqSchema, describeWearability } from "@/lib/watchWearability";
+import type { GetStaticPaths } from "astro";
+import WatchDetailPage from "@/components/WatchDetailPage.astro";
+import { listSimilarWatches } from "@/lib/db";
+import { seedWatches } from "@/lib/seed";
 
-const { brand, model, reference } = Astro.params;
-const db = getDb(Astro.locals);
-const watch = await getWatchBySlugs(db, brand!, model!, reference!);
+// Every seed record is rendered at build time and served by Cloudflare Pages as a
+// static file, so crawler traffic on the ~8k watch pages never runs the Worker
+// (each render cost ~20 ms of CPU against the free plan's 10 ms limit). Records
+// that exist only in D1, and old slugs that redirect, reach src/pages/404.astro,
+// which renders or redirects them on demand.
+export const prerender = true;
 
-if (!watch) {
-  const legacyHref = resolveLegacyWatchHref(brand!, model!, reference!);
-  if (legacyHref) return Astro.redirect(legacyHref, 301);
-  return Astro.rewrite("/404");
-}
+export const getStaticPaths = (() => {
+  const seen = new Set<string>();
+  return seedWatches.flatMap((watch) => {
+    const key = `${watch.brandSlug}/${watch.modelSlug}/${watch.referenceSlug}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{
+      params: { brand: watch.brandSlug, model: watch.modelSlug, reference: watch.referenceSlug },
+      props: { watch }
+    }];
+  });
+}) satisfies GetStaticPaths;
 
-const [adminSession, similarWatches] = await Promise.all([
-  getAdminSession(db, Astro.request),
-  listSimilarWatches(db, watch, 6)
-]);
-const manageHref = getManagePublishedWatchHref(watch);
-const watchModel = getWatchDisplayModel(watch);
-const watchName = getWatchDisplayName(watch);
-const referenceLabel = watch.reference || "Reference not provided";
-const variantLabel = watch.variant ? `${referenceLabel} · ${watch.variant}` : referenceLabel;
-const wearability = describeWearability(watch);
-const formatInches = (value: number | null | undefined) => value == null ? "Not provided" : `${mmToInches(value).toFixed(2)} in`;
-// Retailer-sourced references repeat the product name ("Seastorm GMT IW353"), so
-// the title and description name the watch once and skip such a reference.
-const referenceForTitle = watch.reference && watch.model && watch.reference.startsWith(watch.model) ? "" : watch.reference;
-const titleIdentity = [watch.brand, watchModel, referenceForTitle].filter(Boolean).join(" ");
-const title = `${titleIdentity} lug-to-lug, dimensions & wrist fit`;
-const metricCandidates: [number | null | undefined, string][] = [
-  [watch.lugToLugMm, "lug-to-lug"],
-  [watch.caseMm, "case"],
-  [watch.thicknessMm, "thickness"],
-  [watch.lugWidthMm, "lug width"]
-];
-const providedMetrics = metricCandidates.filter((entry): entry is [number, string] => entry[0] != null);
-const metricSentence = providedMetrics
-  .map(([value, label], index) => `${index === providedMetrics.length - 1 && index > 0 ? "and " : ""}${formatMm(value)} ${label}`)
-  .join(", ");
-const description = `${[watchName, referenceForTitle].filter(Boolean).join(" ")} dimensions: ${metricSentence}. ${wearability.copy.headline}. Check wrist fit and cited sources.`;
-const siteOrigin = resolveOrigin(Astro.site);
-const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).toString();
-const structuredData = buildWatchPageSchema({
-  title,
-  watchName,
-  description,
-  url: canonicalUrl,
-  origin: siteOrigin,
-  brand: watch.brand,
-  reference: watch.reference
-});
-const faqData = buildFaqSchema(wearability.copy.faq);
-const breadcrumbData = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    { name: "Watches", item: new URL("/watches", siteOrigin).toString() },
-    ...(watch.brand ? [{ name: watch.brand, item: new URL(`/brands/${watch.brandSlug}`, siteOrigin).toString() }] : []),
-    { name: watchName, item: canonicalUrl }
-  ].map((crumb, index) => ({ "@type": "ListItem", position: index + 1, ...crumb }))
-};
+const { watch } = Astro.props;
+// No D1 at build time: similar watches are ranked over the seed catalog.
+const similarWatches = await listSimilarWatches(undefined, watch, 6);
 ---
 
-<BaseLayout title={title} description={description} image={resolveWatchOgImage(watch)}>
-  <script is:inline type="application/ld+json" set:html={toJsonLd(structuredData)} />
-  <script is:inline type="application/ld+json" set:html={toJsonLd(breadcrumbData)} />
-  <script is:inline type="application/ld+json" set:html={toJsonLd(faqData)} />
-  <section class="section detail-record" style="margin-top: 0;">
-    <div>
-      <nav class="detail-breadcrumb" aria-label="Breadcrumb">
-        <a href="/watches">Watch database</a>
-        {watch.brand && (
-          <>
-            <span aria-hidden="true">/</span>
-            <a href={`/brands/${watch.brandSlug}`}>{watch.brand}</a>
-          </>
-        )}
-      </nav>
-      <h1 class="page-title">{watchName}</h1>
-      <p class="lede">{variantLabel}</p>
-    </div>
-  </section>
-
-  <section class="section spec-grid">
-    {WATCH_METRICS.map((metric) => (
-      <div class="spec-card">
-        <span>{metric.detailLabel}</span>
-        <strong>{formatMm(watch[metric.key])}</strong>
-        <span>{formatInches(watch[metric.key])}</span>
-      </div>
-    ))}
-  </section>
-
-  <section class="section panel wearability" aria-labelledby="wearability-title">
-    <p class="eyebrow">How it wears</p>
-    <h2 id="wearability-title">{wearability.copy.headline}</h2>
-    {wearability.copy.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
-  </section>
-
-  <section class="section grid-2">
-    <FitCalculator client:load lugToLugMm={watch.lugToLugMm} compareWatch={{ brandSlug: watch.brandSlug, modelSlug: watch.modelSlug, referenceSlug: watch.referenceSlug }} />
-    <div class="panel" id="sources">
-      <h2>Sources</h2>
-      <ul>
-        {watch.sources.map((source) => (
-          <li>
-            {isHttpUrl(source.sourceUrl) ? (
-              <a href={source.sourceUrl} rel="nofollow noreferrer" target="_blank">{source.sourceUrl}</a>
-            ) : source.sourceUrl}
-            {source.note && <p class="small">{source.note}</p>}
-          </li>
-        ))}
-      </ul>
-    </div>
-  </section>
-
-  {similarWatches.length > 0 && (
-    <section class="section related-watches" aria-labelledby="related-watches-title">
-      <div class="related-watches-heading">
-        <div>
-          <p class="eyebrow">Compare</p>
-          <h2 id="related-watches-title">Similar dimensions</h2>
-        </div>
-        <p>Nearby lug-to-lug and case measurements, excluding variants from this model family.</p>
-      </div>
-      <div class="related-watch-grid">
-        {similarWatches.map((similarWatch) => <WatchRow watch={similarWatch} />)}
-      </div>
-    </section>
-  )}
-
-  <section class="section" id="notes">
-    <CorrectionReportForm client:load watch={watch} />
-  </section>
-
-  {adminSession && (
-    <section class="section" style="padding-top: 0;">
-      <p style="margin: 0;">
-        <a class="button secondary" href={manageHref}>Manage published data</a>
-      </p>
-    </section>
-  )}
-</BaseLayout>
+<WatchDetailPage watch={watch} similarWatches={similarWatches} />

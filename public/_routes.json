@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": ["/_astro/*", "/og/*", "/favicon.svg", "/863843d321b54f1373b1546d09cf0c6c.txt"]
+}
